@@ -8,7 +8,12 @@
  * Aucune erreur ne doit jamais empêcher de jouer : tout est protégé.
  */
 import { onLanguageChange, t } from '../i18n/i18n';
-import { computeMobileUi, type MobileEnvironment } from './device';
+import { computeMobileUi } from './device';
+import { readEnvironment } from 'virtual-gamepad';
+
+// `readEnvironment` (lecture protégée de l'environnement navigateur) vient de la librairie `virtual-gamepad` ;
+// on la réexporte pour garder le chemin d'import historique `mobile/mobileUi`.
+export { readEnvironment };
 
 /** Ce dont on a besoin du jeu Phaser (permet de tester / simuler sans Phaser). */
 export interface ScaleHost {
@@ -17,25 +22,6 @@ export interface ScaleHost {
 
 /** Délai (ms) après un changement de taille avant de recaler : les navigateurs mobiles stabilisent leur fenêtre après coup. */
 const REFRESH_DELAYS_MS = [0, 300];
-
-export function readEnvironment(): MobileEnvironment {
-  const media = (q: string): boolean => {
-    try {
-      return typeof window.matchMedia === 'function' && window.matchMedia(q).matches;
-    } catch {
-      return false;
-    }
-  };
-  const nav = navigator as Navigator & { standalone?: boolean };
-  return {
-    coarsePointer: media('(pointer: coarse)'),
-    width: window.innerWidth,
-    height: window.innerHeight,
-    installed: media('(display-mode: standalone)') || media('(display-mode: fullscreen)') || nav.standalone === true,
-    fullscreen: document.fullscreenElement !== null && document.fullscreenElement !== undefined,
-    fullscreenSupported: document.fullscreenEnabled === true && typeof document.documentElement.requestFullscreen === 'function',
-  };
-}
 
 /** Verrouille le paysage (possible seulement en plein écran ; refusé sur bureau / iOS : sans importance). */
 async function lockLandscape(): Promise<void> {

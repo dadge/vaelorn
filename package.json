@@ -6,6 +6,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prelib": "node scripts/build-lib.mjs",
+    "pretest": "npm run prelib",
+    "prebuild": "npm run prelib",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
@@ -16,7 +19,8 @@
   "dependencies": {
     "jsqr": "1.4.0",
     "phaser": "3.90.0",
-    "qrcode-generator": "2.0.4"
+    "qrcode-generator": "2.0.4",
+    "virtual-gamepad": "file:../virtual-gamepad"
   },
   "devDependencies": {
     "typescript": "~5.9.3",

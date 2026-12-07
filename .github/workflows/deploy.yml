@@ -20,17 +20,33 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # vaelorn dépend de la librairie virtual-gamepad en file:../virtual-gamepad : on check-out aussi le
+      # repo sibling à côté (le package vaelorn tombe dans ./vaelorn, la lib dans ./virtual-gamepad).
       - uses: actions/checkout@v4
+        with:
+          path: vaelorn
+      - uses: actions/checkout@v4
+        with:
+          repository: dadge/virtual-gamepad
+          path: virtual-gamepad
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: vaelorn/package-lock.json
       - run: npm ci
-      - run: npm test
+        working-directory: virtual-gamepad
       - run: npm run build
+        working-directory: virtual-gamepad
+      - run: npm ci
+        working-directory: vaelorn
+      - run: npm test
+        working-directory: vaelorn
+      - run: npm run build
+        working-directory: vaelorn
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: vaelorn/dist
 
   deploy:
     needs: build
