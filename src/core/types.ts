@@ -710,6 +710,25 @@ export interface SignDef {
   textKey: string;
 }
 
+/** Sortes de PNJ (sprite `npc_<kind>` de l'atlas). */
+export type NpcKind = 'villager' | 'guard' | 'elder';
+
+/**
+ * PNJ (personnage non-joueur, niveaux bonus) : une tuile SOLIDE (comme un brasero) avec un sprite et un petit dialogue.
+ * Le joueur vivant qui s'approche à moins de `NPC_RANGE` voit le nom du PNJ et sa réplique courante dans le HUD ;
+ * chaque appui sur `interact` à portée fait avancer le dialogue (la réplique courante est un état de RENDU, suivi par
+ * la scène : aucune règle de jeu, aucun état dans `GameState`). Les répliques parcourent `lines` en boucle.
+ */
+export interface NpcDef {
+  id: string;
+  tile: TileXY;
+  kind: NpcKind;
+  /** Clé i18n du nom affiché (convention `speaker.<id>`). */
+  nameKey: string;
+  /** Clés i18n des répliques, parcourues à chaque interaction (boucle). */
+  lines: string[];
+}
+
 export interface DecorDef {
   type: 'torch' | 'statue' | 'banner' | 'crate' | 'bones' | 'plant' | 'crystal';
   tile: TileXY;
@@ -750,6 +769,8 @@ export interface RoomDef {
   mechanisms: MechanismDef[];
   zones?: ZoneDef[];
   signs?: SignDef[];
+  /** PNJ (niveau bonus) : tuiles solides avec dialogue contextuel. */
+  npcs?: NpcDef[];
   decor?: DecorDef[];
   /**
    * Sortie : zone où tous les joueurs VIVANTS doivent se tenir quand `requires` est satisfait

@@ -8,7 +8,7 @@ import { getLanguage, setLanguage, t } from '../i18n/i18n';
 import { inputManager } from '../input';
 import { buildAtlas } from '../render/art';
 import { getQuickParams, sessionForTutorial } from '../render/menuLogic';
-import { DEV_QUICK_START_EVENT, SCENE_KEYS, type GameSceneData } from '../render/session';
+import { DEV_QUICK_START_EVENT, SCENE_KEYS, type GameSceneData, type GameSession } from '../render/session';
 import { UI_THEME, beginScene, createText, transitionTo } from '../render/ui';
 
 export class BootScene extends Phaser.Scene {
@@ -58,6 +58,17 @@ export class BootScene extends Phaser.Scene {
       inputManager.setPlayer1Gamepad(false);
       const session = sessionForTutorial(quick.session.players.map((p) => p.characterId));
       if (quick.session.startRoomIndex !== undefined) session.startRoomIndex = quick.session.startRoomIndex;
+      const data: GameSceneData = { session };
+      this.scene.start(SCENE_KEYS.Game, data);
+      return;
+    }
+    // `?bonus=1[&players=N&chars=…&diff=…]` : lance directement le niveau bonus (hors campagne, aucune sauvegarde)
+    if (quick?.bonus) {
+      inputManager.attach();
+      inputManager.clearAssignments();
+      inputManager.setPlayerCount(quick.session.playerCount);
+      inputManager.setPlayer1Gamepad(quick.player1Gamepad);
+      const session: GameSession = { ...quick.session, levelIndex: 0, bonus: true };
       const data: GameSceneData = { session };
       this.scene.start(SCENE_KEYS.Game, data);
       return;

@@ -145,6 +145,7 @@ Chaque frame est un rectangle de l'atlas. Tailles : 16×16 sauf mention. Le modu
 | Tuiles (16×16) | `tile_<theme>_floor`, `tile_<theme>_floor_alt`, `tile_<theme>_wall`, `tile_<theme>_wall_top`, `tile_<theme>_pillar`, `tile_<theme>_pit`, `tile_<theme>_void` — theme ∈ `crypt`,`grove`,`citadel`,`frost`,`ember`,`void`,`tide`,`dawn`,`brass` |
 | Mécanismes | `plate_up`, `plate_down` (16), `lever_off`, `lever_on` (16), `door_closed`, `door_open` (16 par tuile de porte), `door_sealed` (16, sortie scellée), `key_<0..3>` (couleur du slot), `block` (32×32), `socket` (32×32), `socket_filled` (32×32), `exit_open`, `exit_closed` (16), `pedestal` (16), `rune_<sun\|moon\|star\|eye\|flame\|wave>` (16, glyphes symboliques), `rune_frame` (16) |
 | Décors (16) | `decor_torch_<0\|1>`, `decor_statue`, `decor_banner`, `decor_crate`, `decor_bones`, `decor_plant`, `decor_crystal`, `sign` |
+| PNJ (16, niveau bonus) | `npc_villager`, `npc_guard`, `npc_elder` |
 | FX | `fx_slash_<up\|down\|left\|right>` (24×24), `fx_arrow`, `fx_bolt`, `fx_orb`, `fx_shard`, `fx_heal`, `fx_wave`, `fx_axe` (8×8, orientés vers la droite → rotation), `fx_hit_<0\|1\|2>` (16), `fx_revive_<0..3>` (16), `fx_marker` (8×8 triangle blanc à teinter) |
 | UI | `ui_heart_full`, `ui_heart_half`, `ui_heart_empty` (8×8), `ui_check`, `ui_cross`, `ui_medcross` (croix médicale, appel automatique), `ui_down` (8×8), `ui_key_<0..3>` (8×8) |
 
@@ -212,6 +213,10 @@ ses fragments dans les profondeurs du royaume. Quatre héros partent les récup�
 | 7 | `level7` | tide | Le Carillon Englouti | 8 salles, ~9–11 min. Le fragment manquant a été noyé. **Phare et Écho** (runes lues par un seul slot, île atteinte par un pont de lumière porté par un autre) et **Chœur** (4 leviers à fenêtre simultanés), salle sombre à braseros de couleur (`pearlcave`), demi-boss gardien et spectre, boss **écho de Morvane**. Aucune tactique de boss. |
 | 8 | `level8` | dawn | Le Bastion des Stratèges | 8 salles, ~8–12 min. Identité : boss et demi-boss « malins » (`EnemySpawnDef.tactics`, §10 « Tactiques de boss » : gardien 1 tactique, pyromancien 4, seigneur de la forge 6). Chicane (runes d'un slot + sablier), cabinet (paire de statues + plaque gardée), fosses (rempart à tenir). Aucune salle sombre. |
 | 9 | `level9` | brass | Le Clocher de l'Aube | **Dernier niveau** (8 salles, ~9–12 min) : **Cadence** (6 leviers à fenêtres échelonnées), contrepoids (plaques qui appellent des vagues), verger des échos (runes d'un slot + mesure), nef à abîmes ; demi-boss pyromancien et spectre, boss final **Seigneur du Néant**. Aucune tactique. |
+
+**Niveau bonus hors campagne** : `bonusLevel` (`src/levels/bonus.ts`, id `bonus`, « La Quête de Clairval ») n'est PAS dans `LEVELS` :
+mini-aventure « mini-Zelda » (12 salles en extérieur et château, thèmes `dawn`/`grove`/`citadel` par salle, PNJ, quête), lancée par le menu
+« Aventure bonus » ou `?bonus=1` (`session.bonus`), sans sauvegarde, et dont l'outro retourne au menu (`nextAfterDialogue` → `menu`).
 
 Personnages secondaires (proposés, documentés au README) : **Maître Aldric** (archiviste du roi, donne la mission), **Lyssa** (esprit du cristal,
 voix dans les fragments), **Gorgrim** (golem gardien corrompu), **Morvane**, **le Seigneur du Néant**. Fin : Morvane vaincu, Lyssa révèle
@@ -282,6 +287,12 @@ Choix : décisions par écran dans le README (« Musique ») ; Phaser `audio.noA
 
 ## 9. Déviations
 
+- **PNJ (niveau bonus)** : nouveau champ optionnel `RoomDef.npcs?: NpcDef[]` (`{ id, tile, kind: 'villager'|'guard'|'elder', nameKey, lines }`).
+  La tuile du PNJ est SOLIDE (collisions personnages et projectiles via `staticSolidRects`, BFS de validation) ; `validateLevel` contrôle les ids,
+  le `kind`, les clés i18n (`collectRequiredI18nKeys`) et tous les chevauchements. L'interaction « parler » est un état de RENDU
+  (`GameScene.npcTalk` : index de réplique par PNJ, avancé sur front montant d'`interact` à portée) : bulle « nom : réplique » dans le HUD
+  (`nearestNpc` / `npcCurrentLine` dans `render/hud.ts`, portée `NPC_RANGE`), invite `hud.talk` (`computeContextPrompt`, kind `'npc'`),
+  sprites `npc_<kind>` (atlas, `src/render/art/npcs.ts`). Aucune règle de jeu, aucun état dans `GameState`.
 - **Salles de boss sans mécanisme** : les deux salles de boss (niveau 2 « arene », niveau 3 « throne »/« arena » selon le cas) n'ont pas de
   mécanisme coopératif propre (règle « chaque salle en utilise au moins un » assouplie : `levelValidation` admet la « salle de boss pure »).
   Les objectifs personnels du niveau y sont néanmoins répartis (zone à tenir, kills…).

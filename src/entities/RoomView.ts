@@ -16,6 +16,7 @@ import type {
   KeyDef,
   LevelDef,
   MechanismDef,
+  NpcDef,
   ObjectiveDef,
   ObjectiveState,
   PlayerId,
@@ -128,6 +129,7 @@ export class RoomView {
     this.bakeFloor(grid);
     this.buildDecor(room.decor ?? []);
     this.buildSigns(room.signs ?? []);
+    this.buildNpcs(room.npcs ?? []);
 
     // sortie
     const er = room.exit.rect;
@@ -209,6 +211,15 @@ export class RoomView {
       const sprite = this.add(this.ctx.scene.add.image(cx, cy, ATLAS_KEY, 'sign'));
       sprite.setDepth(ySortDepth(cy + TILE / 2 - 2));
       this.signs.push({ id: s.id, textKey: s.textKey, x: cx, y: cy });
+    }
+  }
+
+  private buildNpcs(npcs: readonly NpcDef[]): void {
+    for (const npc of npcs) {
+      const cx = (npc.tile[0] + 0.5) * TILE;
+      const cy = (npc.tile[1] + 0.5) * TILE;
+      const sprite = this.add(this.ctx.scene.add.image(cx, cy, ATLAS_KEY, `npc_${npc.kind}`));
+      sprite.setDepth(ySortDepth(cy + TILE / 2 - 2));
     }
   }
 

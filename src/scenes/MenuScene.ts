@@ -52,6 +52,7 @@ import {
   parseChoices,
   serializeChoices,
   sessionFromChoices,
+  sessionForBonus,
   sessionForTutorial,
   setMenuDevice,
   shortPadName,
@@ -515,6 +516,7 @@ export class MenuScene extends Phaser.Scene {
       confirm: () => this.onNewGame(),
     });
     specs.push({ id: 'tutorial', kind: 'action', label: () => t('menu.tutorial'), confirm: () => this.startTutorial() });
+    specs.push({ id: 'bonus', kind: 'action', label: () => t('menu.bonus'), confirm: () => this.startBonus() });
     specs.push({ id: 'net', kind: 'action', label: () => t('menu.net'), confirm: () => this.openNet() });
     specs.push({
       id: 'players',
@@ -727,6 +729,8 @@ export class MenuScene extends Phaser.Scene {
       this.info.setText(t('save.continue.team', { names }));
     } else if (sel === 'tutorial') {
       this.info.setText(t('menu.tutorial.hint'));
+    } else if (sel === 'bonus') {
+      this.info.setText(t('menu.bonus.hint'));
     } else if (sel === 'net') {
       this.info.setText(t('menu.net.hint'));
     } else if (sel === 'music' || sel === 'musicVolume') {
@@ -829,6 +833,20 @@ export class MenuScene extends Phaser.Scene {
     const session = sessionForTutorial(this.lastCharacters, initialDeviceFromMenuSource(this.lastSource, padName), this.choices.playerCount);
     const data: GameSceneData = { session };
     transitionTo(this, SCENE_KEYS.Game, data);
+  }
+
+  /**
+   * « Aventure bonus » : lance le niveau bonus « mini-Zelda » (hors campagne, hors sauvegarde) avec les joueurs choisis au menu
+   * (1-4) : on passe par la sélection de personnages comme une partie normale, avec `session.bonus` posé.
+   */
+  private startBonus(): void {
+    if (this.starting) return;
+    this.starting = true;
+    this.applyInputSettings();
+    setMenuDevice(this.lastSource !== null && this.lastSource.startsWith('gamepad:') ? this.lastSource : null);
+    const session = sessionForBonus(this.choices, this.lastCharacters, LEVELS.length);
+    const data: CharacterSelectSceneData = { session };
+    transitionTo(this, SCENE_KEYS.CharacterSelect, data);
   }
 
   /**

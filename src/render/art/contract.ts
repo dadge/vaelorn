@@ -35,6 +35,11 @@ export const EXTRA_FRAME_SPECS: readonly FrameSpec[] = [
   { name: 'fx_star', size: [8, 8] },
   /** Braise 4×4 (nova de feu). */
   { name: 'fx_ember', size: [4, 4] },
+  // ── PNJ (niveau bonus, src/render/art/npcs.ts) ──
+  /** PNJ villageois / garde / ancien : figurines 16×16 solides avec dialogue (npc_villager, npc_guard, npc_elder). */
+  { name: 'npc_villager', size: [16, 16] },
+  { name: 'npc_guard', size: [16, 16] },
+  { name: 'npc_elder', size: [16, 16] },
   /** Étoile dorée de l'indicateur d'attaque spéciale (HUD). */
   { name: 'ui_special', size: [8, 8] },
   // ── Torches / salles sombres (src/render/art/light.ts) ──

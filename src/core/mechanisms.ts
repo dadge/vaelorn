@@ -382,6 +382,8 @@ function tileRectPx(t: readonly [number, number]): PixelRect {
  */
 function staticSolidRects(room: RoomDef, states: ReadonlyMap<string, MechanismState>): PixelRect[] {
   const rects: PixelRect[] = [];
+  // PNJ (niveau bonus) : toujours solides, comme les braseros.
+  for (const npc of room.npcs ?? []) rects.push(tileRectPx(npc.tile));
   for (const def of room.mechanisms) {
     const st = states.get(def.id);
     switch (def.type) {
@@ -483,8 +485,8 @@ export function hourglassLeverIndex(def: HourglassDef, p: PlayerState): number {
 /**
  * Rectangles pixels SOLIDES pour les collisions des personnages : une tuile par tuile de porte FERMÉE,
  * les blocs (position interpolée, 32×32), une tuile par brasero (toujours solide, même waived), une tuile par statue jumelle
- * (toujours), les tuiles de herse FERMÉES d'un sablier (les `closedCount` premières de `gate`) et les tuiles NON éclairées d'un
- * pont de lumière. À ajouter à la grille statique par la simulation.
+ * (toujours), une tuile par PNJ (toujours), les tuiles de herse FERMÉES d'un sablier (les `closedCount` premières de `gate`)
+ * et les tuiles NON éclairées d'un pont de lumière. À ajouter à la grille statique par la simulation.
  */
 export function mechanismSolidRects(room: RoomDef, mechanisms: readonly MechanismState[]): PixelRect[] {
   const states = indexStates(mechanisms);
