@@ -145,6 +145,18 @@ export function sessionFromChoices(
 }
 
 /**
+ * Session du NIVEAU BONUS (menu « Aventure bonus ») : comme `sessionFromChoices`, mais `bonus: true` et `levelIndex: 0` —
+ * `GameScene` joue alors `bonusLevel` (hors campagne, hors sauvegarde) avec les joueurs choisis (1-4).
+ */
+export function sessionForBonus(
+  choices: MenuChoices,
+  characters: readonly (CharacterId | undefined)[] = [],
+  levelCount = 3,
+): GameSession {
+  return { ...sessionFromChoices(choices, characters, levelCount), levelIndex: 0, bonus: true };
+}
+
+/**
  * Session du TUTORIEL (menu « Tutoriel » ou `?tutorial=1`) : 1 joueur humain (le personnage mémorisé, sinon David), difficulté facile,
  * niveau 0 (le niveau-tutoriel est choisi par `GameScene` d'après `session.tutorial`, il n'est PAS dans la campagne). Ne lit ni
  * n'écrit aucune sauvegarde. `initialDevice` : appareil qui a lancé le tutoriel (libellés de boutons avant la première entrée) ;
@@ -654,11 +666,12 @@ export function speakerColor(speakerId: string): number {
   }
 }
 
-/** Suite d'un dialogue : lancer le jeu, enchaîner l'intro du niveau suivant, ou afficher le résultat final. */
+/** Suite d'un dialogue : lancer le jeu, enchaîner l'intro du niveau suivant, afficher le résultat final, ou revenir au menu (niveau bonus). */
 export type AfterDialogue =
   | { to: 'game'; session: GameSession }
   | { to: 'dialogue'; session: GameSession; stage: 'intro' }
-  | { to: 'result'; session: GameSession; outcome: 'victory' };
+  | { to: 'result'; session: GameSession; outcome: 'victory' }
+  | { to: 'menu'; session: GameSession };
 
 /** Session passée au niveau suivant (copie ; `startRoomIndex` de dev supprimé, statistiques conservées). */
 export function advanceLevel(session: GameSession): GameSession {
@@ -676,6 +689,7 @@ export function advanceLevel(session: GameSession): GameSession {
  */
 export function nextAfterDialogue(session: GameSession, stage: 'intro' | 'outro', levelCount: number): AfterDialogue {
   if (stage === 'intro') return { to: 'game', session };
+  if (session.bonus === true) return { to: 'menu', session };
   if (session.levelIndex + 1 < levelCount) return { to: 'dialogue', session: advanceLevel(session), stage: 'intro' };
   return { to: 'result', session, outcome: 'victory' };
 }
@@ -773,6 +787,8 @@ export interface QuickParams {
   language?: UiLanguage;
   /** Option `?tutorial=1` : lance directement le tutoriel (`&room=N` : salle de départ, `&chars=` : personnage, `&lang=`, `&touch=1`). */
   tutorial: boolean;
+  /** Option `?bonus=1` : lance directement le niveau bonus (mini-aventure hors campagne, `&players=`, `&chars=`, `&diff=`). */
+  bonus: boolean;
   /** Option `?p1pad=1` : J1 à la manette. */
   player1Gamepad: boolean;
   /** Option `?pads=1` : tous les joueurs sur manettes 0..N-1 (attribution explicite). */
@@ -852,6 +868,7 @@ export function parseQuickParams(search: string, levelCount = 3): QuickParams {
     quick,
     debug,
     tutorial: truthy(params.get('tutorial')),
+    bonus: truthy(params.get('bonus')),
     player1Gamepad: choices.player1Gamepad,
     pads: truthy(params.get('pads')),
     keyboardPlayer,

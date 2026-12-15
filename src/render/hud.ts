@@ -22,6 +22,7 @@ import type {
   GameState,
   KeyDef,
   LevelDef,
+  NpcDef,
   PlayerId,
   PlayerState,
   RoomDef,
@@ -73,6 +74,8 @@ export { HP_PER_HEART };
 export const MAX_HEARTS = 20;
 /** Distance (px) à laquelle un panneau affiche son texte. */
 export const SIGN_RANGE = 30;
+/** Portée d'affichage du dialogue d'un PNJ (niveau bonus). */
+export const NPC_RANGE = 36;
 /** Distance (px) à laquelle l'invite « relever » apparaît près d'un allié à terre. */
 export const REVIVE_PROMPT_RANGE = REVIVE_RANGE * 1.8;
 
@@ -164,6 +167,29 @@ export function nearestSign(room: RoomDef, p: Pick<PlayerState, 'pos' | 'status'
   return best;
 }
 
+/** PNJ à portée du joueur (le plus proche à ≤ NPC_RANGE), ou null. */
+export function nearestNpc(room: RoomDef, p: Pick<PlayerState, 'pos' | 'status'>): NpcDef | null {
+  if (p.status !== 'alive' || !room.npcs) return null;
+  let best: NpcDef | null = null;
+  let bestD = NPC_RANGE;
+  for (const npc of room.npcs) {
+    const d = Math.hypot(p.pos.x - (npc.tile[0] + 0.5) * TILE, p.pos.y - (npc.tile[1] + 0.5) * TILE);
+    if (d <= bestD) {
+      bestD = d;
+      best = npc;
+    }
+  }
+  return best;
+}
+
+/** Réplique courante d'un PNJ (état de rendu `npcTalk` de la scène : index de ligne, boucle sur `lines`). */
+export function npcCurrentLine(npc: NpcDef, talk: ReadonlyMap<string, number> | undefined): string {
+  const lines = npc.lines ?? [];
+  if (lines.length === 0) return '';
+  const idx = ((talk?.get(npc.id) ?? 0) % lines.length + lines.length) % lines.length;
+  return t(lines[idx]);
+}
+
 /** Slot propriétaire d'une clé, cherchée dans toutes les salles du niveau (icône de clé détenue). */
 export function keyOwnerSlot(level: LevelDef, keyId: string): number | undefined {
   for (const r of level.rooms) {
@@ -178,8 +204,8 @@ export interface ContextPrompt {
   params?: Record<string, string | number>;
   /** Couleur d'accent (joueur concerné), ou null. */
   color: number | null;
-  /** Catégorie (tests, icône) : 'revive' | 'lever' | 'door' | 'key' | 'rune' | 'block' | 'exit' | 'brazier'. */
-  kind: 'revive' | 'lever' | 'door' | 'key' | 'rune' | 'block' | 'exit' | 'brazier' | 'statue' | 'hourglass';
+  /** Catégorie (tests, icône) : 'revive' | 'lever' | 'door' | 'key' | 'rune' | 'block' | 'exit' | 'brazier' | 'npc'. */
+  kind: 'revive' | 'lever' | 'door' | 'key' | 'rune' | 'block' | 'exit' | 'brazier' | 'statue' | 'hourglass' | 'npc';
 }
 
 function slotParams(slot: number, n: number): { params: Record<string, string>; color: number } {
@@ -347,6 +373,13 @@ export function computeContextPrompt(state: GameState, level: LevelDef, room: Ro
         break;
     }
   }
+  // PNJ (niveau bonus) : l'invite « parler » n'entre en lice que si aucun mécanisme prioritaire n'est à portée
+  const npc = nearestNpc(room, p);
+  if (npc) {
+    const dn = Math.hypot(p.pos.x - (npc.tile[0] + 0.5) * TILE, p.pos.y - (npc.tile[1] + 0.5) * TILE);
+    if (dn <= INTERACT_RANGE) consider(dn, { key: 'hud.talk', color: null, kind: 'npc' });
+  }
+
   // priorité d'un appui Action : porte à clé > levier > rune > brasero (l'invite affichée annonce ce que fera l'appui)
   const picked = best as ContextPrompt | null;
   if (picked && (picked.kind === 'door' || picked.kind === 'lever' || picked.kind === 'rune')) return picked;
@@ -564,6 +597,8 @@ export interface PlayerHudUpdate {
   exitOpen: boolean;
   /** Centre monde de la caméra de ce joueur et taille de sa vue (flèches vers les alliés hors champ). */
   camCenter: { x: number; y: number };
+  /** État de rendu des dialogues de PNJ : index de la réplique courante par id de PNJ (niveau bonus). */
+  npcTalk?: ReadonlyMap<string, number>;
 }
 
 const REFRESH_MS = 60;
@@ -1413,9 +1448,10 @@ export class PlayerHud {
       }
     }
 
-    // bulle de panneau
-    const sign = down || this.demoQuiet ? null : nearestSign(room, p);
-    const signStr = sign ? t(sign.textKey) : '';
+    // bulle de panneau / de PNJ (le PNJ prioritaire quand les deux sont à portée)
+    const npc = down || this.demoQuiet ? null : nearestNpc(room, p);
+    const sign = !npc && !down && !this.demoQuiet ? nearestSign(room, p) : null;
+    const signStr = npc ? `${t(npc.nameKey)} : ${npcCurrentLine(npc, a.npcTalk)}` : sign ? t(sign.textKey) : '';
     if (signStr !== this.signSig) {
       this.signSig = signStr;
       const show = signStr !== '';

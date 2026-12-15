@@ -474,6 +474,24 @@ export const DECOR_COLORS = {
   ink: 0x4a3420,
 } as const;
 
+/** PNJ (niveau bonus) : peau, cheveux, tunique, robe, armure. */
+export const NPC_COLORS = {
+  skin: 0xe8b88a,
+  skinShade: 0xc68a5e,
+  hair: 0x6a4a26,
+  hairGrey: 0xd8d4c8,
+  tunic: 0x4f8fbf,
+  tunicShade: 0x35689a,
+  robe: 0x7a5fc0,
+  robeShade: 0x5a44a0,
+  iron: 0x8a92ae,
+  ironShade: 0x5a6078,
+  ironDark: 0x3e4462,
+  gold: 0xf5c53d,
+  boots: 0x5e3a1c,
+  wood: 0x8a5a30,
+} as const;
+
 export const FX_COLORS = {
   white: WHITE,
   slashHi: 0xf4f8ff,
@@ -631,7 +649,7 @@ function collect(obj: unknown, out: Set<number>): void {
 export const ALL_PALETTE_COLORS: ReadonlySet<number> = (() => {
   const s = new Set<number>();
   collect(
-    [THEME_PALETTES, HERO_COLORS, ENEMY_COLORS, MINIBOSS_COLORS, BOSS_COLORS, HURT_COLORS, MECH_COLORS, PUZZLE_COLORS, RUNE_COLORS, DECOR_COLORS, FX_COLORS, UI_COLORS, LIGHT_COLORS, LOOT_COLORS, GEAR_COLORS, SLOT_SHADES, SLOT_LIGHTS, PLAYER_COLORS, OUTLINE, WHITE, EYE],
+    [THEME_PALETTES, HERO_COLORS, ENEMY_COLORS, MINIBOSS_COLORS, BOSS_COLORS, HURT_COLORS, MECH_COLORS, PUZZLE_COLORS, RUNE_COLORS, DECOR_COLORS, NPC_COLORS, FX_COLORS, UI_COLORS, LIGHT_COLORS, LOOT_COLORS, GEAR_COLORS, SLOT_SHADES, SLOT_LIGHTS, PLAYER_COLORS, OUTLINE, WHITE, EYE],
     s,
   );
   return s;

@@ -56,6 +56,7 @@ import { t, onLanguageChange } from '../i18n/i18n';
 import { MenuNavigator, VIRTUAL_PAD_INDEX, inputManager, listGamepads } from '../input';
 import { getLevelByIndex } from '../levels';
 import { TUTORIAL_SEED, tutorialLevel } from '../levels/tutorial';
+import { bonusLevel } from '../levels/bonus';
 import { TUTORIAL_GEAR_TTL_MS, TutorialRuntime, applyScripted, tutorialPlayers } from '../entities/tutorialRuntime';
 import { TutorialHud } from '../render/tutorialHud';
 import { MiniMapHud } from '../render/MiniMapHud';
@@ -73,7 +74,7 @@ import { CallWorldFx } from '../render/callHud';
 import { heroFrame } from '../render/art/animations';
 import { spriteTier } from '../render/art/enemyTiers';
 import { lanternBearers } from '../render/mechHud';
-import { PlayerHud, TeamPanelHud, createSeparators, reviveRatioFor, specialHintLabel, type HudEnv } from '../render/hud';
+import { PlayerHud, TeamPanelHud, createSeparators, nearestNpc, reviveRatioFor, specialHintLabel, type HudEnv } from '../render/hud';
 import { HUD_DEPTH, hudRect, hudText } from '../render/hud';
 import { isSavingAllowed } from '../render/saveMenuLogic';
 import { getSaveContext, getSaveRepository } from '../render/saveStore';
@@ -184,6 +185,9 @@ export class GameScene extends Phaser.Scene {
   /** Garde du bouton B (« utiliser le cœur ») : masque B tant qu'il n'a pas été relâché après l'ouverture de la scène ou la fermeture de la pause (B y est « retour »). */
   private readonly heartGuard = new HeartInputGuard();
   private lastPolled: TickInputs = {};
+  /** Dialogues de PNJ (niveau bonus) : index de la réplique courante par id de PNJ — état de RENDU uniquement (aucune règle de jeu). */
+  private readonly npcTalk = new Map<string, number>();
+  private readonly prevInteract: boolean[] = [];
   private paused = false;
   private snapCameras = true;
   private sinceEnterMs = 0;
@@ -366,15 +370,16 @@ export class GameScene extends Phaser.Scene {
       }
       return;
     }
-    const devKind = tut || demo || netInfo ? null : devTestKind(typeof window !== 'undefined' ? window.location.search : '', import.meta.env.DEV);
-    const baseLevel = tut ? tutorialLevel : devKind ? buildDevTestLevel(devKind) : getLevelByIndex(this.session.levelIndex);
+    const bonus = this.session.bonus === true;
+    const devKind = tut || demo || netInfo || bonus ? null : devTestKind(typeof window !== 'undefined' ? window.location.search : '', import.meta.env.DEV);
+    const baseLevel = tut ? tutorialLevel : bonus ? bonusLevel : devKind ? buildDevTestLevel(devKind) : getLevelByIndex(this.session.levelIndex);
     if (!baseLevel || this.session.players.length === 0) {
       this.showFatalError();
       return;
     }
     // dev : `?dark=1` force toutes les salles sombres (clone du niveau ; brasero virtuel en mode DEV uniquement)
     const search = typeof window !== 'undefined' ? window.location.search : '';
-    const level = !tut && !demo && !netInfo && isDevDarkAllowed(search, import.meta.env.DEV) ? forceDarkLevel(baseLevel, import.meta.env.DEV) : baseLevel;
+    const level = !tut && !demo && !netInfo && !bonus && isDevDarkAllowed(search, import.meta.env.DEV) ? forceDarkLevel(baseLevel, import.meta.env.DEV) : baseLevel;
     this.level = level;
     // Tutoriel : 2 joueurs simulés (le joueur + le partenaire scripté) mais UNE seule vue / UNE seule entrée humaine.
     const setups = tut ? tutorialPlayers(this.session.players[0]) : this.session.players;
@@ -410,7 +415,7 @@ export class GameScene extends Phaser.Scene {
     // Tutoriel : AUCUN AutoSaver (le niveau n'est pas dans le contexte de sauvegarde, et rien ne doit jamais être écrit).
     // Démo : AUCUN AutoSaver non plus (`isSavingAllowed({ demo: true })` vaut false) : la démo n'écrit jamais rien.
     // Réseau : AUCUN AutoSaver non plus (ni côté hôte ni côté invité : une partie réseau n'écrit jamais de sauvegarde).
-    if (!tut && !demo && !netInfo) {
+    if (!tut && !demo && !netInfo && !bonus) {
       this.autoSaver = new AutoSaver({
         repository: getSaveRepository(),
         context: getSaveContext(),
@@ -419,7 +424,7 @@ export class GameScene extends Phaser.Scene {
         completedLevelIds: this.session.completedLevelIds,
         gearProvider: () => this.sim.state.players.map((p) => cloneGear(p.loadout)), // équipement porté, sauvegardé au début de chaque salle
         heartProvider: () => this.sim.state.players.map((p) => p.heart), // cœur rangé, sauvegardé au début de chaque salle (la perte est écrite dès la chute)
-        enabled: isSavingAllowed({ quick: getQuickParams()?.quick === true, search }),
+        enabled: isSavingAllowed({ quick: getQuickParams()?.quick === true, search, bonus }),
         onError: (err) => {
           const text = err.code === 'quota' ? t('save.error.quota') : t('save.error.unavailable');
           this.huds[0]?.showToast(text, 0xff8a6a, 5000);
@@ -539,6 +544,8 @@ export class GameScene extends Phaser.Scene {
 
   private buildRoom(reason: 'start' | 'next' | 'restart'): void {
     const s = this.sim.state;
+    this.npcTalk.clear(); // les dialogues de PNJ repartent à zéro à chaque salle
+    this.prevInteract.fill(false);
     this.roomView?.destroy();
     this.enemyViews.clear();
     this.projViews.clear();
@@ -619,6 +626,7 @@ export class GameScene extends Phaser.Scene {
     // B (utiliser le cœur) est masqué tant qu'il n'a pas été relâché après l'ouverture de la scène / la fermeture de la pause : B y est « retour », il ne doit jamais soigner par ricochet
     const cur: TickInputs = demoFlow ? {} : this.heartGuard.filter(inputManager.poll());
     this.lastPolled = cur;
+    this.trackNpcTalk(cur); // PNJ (niveau bonus) : un appui sur Action à portée fait avancer le dialogue
     this.latched = mergeTickInputs(this.latched, cur);
     const plan = planSteps(this.accumulatorMs, dt, SIM_STEP_MS, MAX_STEPS_PER_FRAME);
     this.accumulatorMs = plan.accumulatorMs;
@@ -706,7 +714,7 @@ export class GameScene extends Phaser.Scene {
 
     const banners = this.overlay.activeBanners();
     for (let i = 0; i < this.huds.length; i++) {
-      this.huds[i].update({ state: s, room: this.sim.room, dtMs, timeMs, exitOpen, camCenter: this.rig.centerOf(i), banners });
+      this.huds[i].update({ state: s, room: this.sim.room, dtMs, timeMs, exitOpen, camCenter: this.rig.centerOf(i), banners, npcTalk: this.npcTalk });
     }
     this.teamPanel?.update(s, this.sim.room, dtMs);
     // carte : TOUJOURS mise à jour (même masquée ou en pause : la découverte continue) ; centre de la caméra de chaque vue pour s'estomper sous un héros (1 vue comme 2-4 vues)
@@ -1333,6 +1341,23 @@ export class GameScene extends Phaser.Scene {
     const labels = { ...(this.tutorialLabels as Record<ButtonName, string>) };
     if (this.tutorial?.currentDevice === 'keyboard') labels.action = labels.skip;
     return labels;
+  }
+
+  /**
+   * PNJ (niveau bonus) : front montant de `interact` à portée d'un PNJ → réplique suivante (état de rendu, pas de règle de jeu).
+   */
+  private trackNpcTalk(cur: TickInputs): void {
+    const room = this.sim?.room;
+    if (!room?.npcs?.length || !this.sim) return;
+    for (const p of this.sim.state.players) {
+      const held = cur[p.id]?.interact === true;
+      const pressed = held && !this.prevInteract[p.id];
+      this.prevInteract[p.id] = held;
+      if (!pressed || p.status !== 'alive') continue;
+      const npc = nearestNpc(room, p);
+      if (!npc || npc.lines.length === 0) continue;
+      this.npcTalk.set(npc.id, ((this.npcTalk.get(npc.id) ?? 0) + 1) % npc.lines.length);
+    }
   }
 
   /** Select / Back : saute l'étape ; A : confirme la carte de fin. */

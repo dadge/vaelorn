@@ -14,6 +14,7 @@ import { buildLightFrames } from './light';
 import { buildLootFrames } from './loot';
 import { buildKeyIcons, buildMechanismFrames } from './mechanisms';
 import { buildMechanism46Frames } from './mechanisms46';
+import { buildNpcFrames } from './npcs';
 import { buildTileFrames } from './tiles';
 import { buildUiFrames } from './ui';
 
@@ -28,6 +29,7 @@ export function buildAllFrames(): Record<string, Bitmap> {
     buildMechanismFrames(),
     buildMechanism46Frames(),
     buildDecorFrames(),
+    buildNpcFrames(),
     buildFxFrames(),
     buildUiFrames(),
     buildKeyIcons(),

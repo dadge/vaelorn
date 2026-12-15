@@ -42,6 +42,10 @@
  *   `minPlayers`), dans une salle de boss PURE (aucun mécanisme, aucun abîme) ; `campCrystal` exige des `healCrystals`.
  *  i18n : si `opts.dictionaries` est fourni, toutes les clés requises (voir `collectRequiredI18nKeys`) doivent exister
  *  et être non vides dans CHAQUE dictionnaire.
+ *  PNJ (`RoomDef.npcs`, niveau bonus) : ids uniques, `kind` parmi villager/guard/elder, `nameKey` et `lines` (clés i18n non vides)
+ *  renseignés, tuile de SOL ; la tuile est SOLIDE (BFS) et ne recouvre ni spawn, ni ennemi, ni mécanisme (porte, bloc, brasero,
+ *  statue, herse, pont, plaque, levier, clé, socle, piédestal, affichage, levier de sablier), ni panneau, ni cristal de soin,
+ *  ni rectangle de sortie, ni un autre PNJ.
  *
  * ── Règle « mécanisme coopératif » ──
  *  Chaque salle doit contenir au moins un mécanisme de type plate/lever/key/block/runePuzzle/brazier/statuePair/hourglass/
@@ -74,6 +78,7 @@ import type {
   Dir,
   LevelDef,
   MechanismDef,
+  NpcDef,
   ObjectiveDef,
   RoomDef,
   TileRect,
@@ -149,7 +154,7 @@ function tileKey(room: RoomDef, x: number, y: number): number {
   return y * Math.max(1, rowWidth(room)) + x;
 }
 
-/** Tuiles occupées par un brasero ou une statue jumelle (solides : non traversables) — clés `tileKey`. */
+/** Tuiles occupées par un brasero, une statue jumelle ou un PNJ (solides : non traversables) — clés `tileKey`. */
 function brazierBlocked(room: RoomDef): Set<number> {
   const out = new Set<number>();
   for (const m of room.mechanisms ?? []) {
@@ -157,6 +162,9 @@ function brazierBlocked(room: RoomDef): Set<number> {
     if (m.type === 'statuePair' && Array.isArray(m.statues)) {
       for (const s of m.statues) if (s && isTile(s.tile)) out.add(tileKey(room, s.tile[0], s.tile[1]));
     }
+  }
+  for (const npc of room.npcs ?? []) {
+    if (isTile(npc?.tile)) out.add(tileKey(room, npc.tile[0], npc.tile[1]));
   }
   return out;
 }
@@ -241,6 +249,10 @@ export function collectRequiredI18nKeys(level: LevelDef, opts: { checkSpeakers?:
       if (m.type === 'brazier') add(m.litLabelKey, `salle "${room.id}" brasero "${m.id}" litLabelKey`);
     }
     for (const s of room.signs ?? []) add(s.textKey, `salle "${room.id}" panneau "${s.id}" textKey`);
+    for (const npc of room.npcs ?? []) {
+      add(npc.nameKey, `salle "${room.id}" PNJ "${npc.id}" nameKey`);
+      for (const line of npc.lines ?? []) add(line, `salle "${room.id}" PNJ "${npc.id}" réplique`);
+    }
   }
   for (const o of level.objectives ?? []) add(o.labelKey, `objectif "${o.id}" labelKey`);
   return refs;
@@ -621,6 +633,63 @@ function validateRoomStatic(room: RoomDef, level: LevelDef, err: (m: string) => 
     signIds.add(s.id);
     tile(s.tile, `panneau "${s.id}"`);
     if (!hasText(s.textKey)) err(`${P} : panneau "${s.id}" textKey vide`);
+  }
+
+  // PNJ (niveau bonus) : tuile de sol, solide, sans chevauchement
+  const npcIds = new Set<string>();
+  const npcTiles = new Map<string, string>();
+  for (const npc of room.npcs ?? []) {
+    const L = `PNJ "${npc?.id}"`;
+    if (!hasText(npc?.id)) err(`${P} : ${L} sans id`);
+    else if (npcIds.has(npc.id)) err(`${P} : id de PNJ dupliqué "${npc.id}"`);
+    else npcIds.add(npc.id);
+    if (!['villager', 'guard', 'elder'].includes(npc?.kind)) err(`${P} : ${L} kind inconnu "${String(npc?.kind)}"`);
+    if (!hasText(npc?.nameKey)) err(`${P} : ${L} nameKey vide`);
+    if (!Array.isArray(npc?.lines) || npc.lines.length === 0 || npc.lines.some((l) => !hasText(l))) {
+      err(`${P} : ${L} lines doit être un tableau non vide de clés i18n non vides`);
+    }
+    if (!tile(npc?.tile, L)) continue;
+    if (!isTile(npc.tile)) continue;
+    const k = tk(npc.tile);
+    if (npcTiles.has(k)) err(`${P} : ${L} [${k}] recouvre le PNJ "${npcTiles.get(k)}"`);
+    else npcTiles.set(k, npc.id);
+    overlapCheck(npc.tile, L, doorTiles, 'la porte');
+    overlapCheck(npc.tile, L, blockTiles, 'le bloc');
+    overlapCheck(npc.tile, L, brazierTiles, 'le brasero');
+    overlapCheck(npc.tile, L, statueTiles, 'la statue');
+    overlapCheck(npc.tile, L, gateTiles, 'la herse');
+    overlapCheck(npc.tile, L, bridgeTiles, 'le pont de lumière');
+    for (const m of room.mechanisms ?? []) {
+      const hit = (t: unknown, what: string): void => {
+        if (isTile(t) && t[0] === npc.tile[0] && t[1] === npc.tile[1]) err(`${P} : ${L} recouvre ${what} "${m.id}"`);
+      };
+      if (m.type === 'plate') hit(m.tile, 'la plaque');
+      else if (m.type === 'lever') hit(m.tile, 'le levier');
+      else if (m.type === 'key') hit(m.tile, 'la clé');
+      else if (m.type === 'socket' && isTile(m.tile) && npc.tile[0] >= m.tile[0] && npc.tile[0] <= m.tile[0] + 1 && npc.tile[1] >= m.tile[1] && npc.tile[1] <= m.tile[1] + 1) {
+        err(`${P} : ${L} recouvre le socle "${m.id}"`);
+      } else if (m.type === 'statuePair' && Array.isArray(m.statues)) {
+        m.statues.forEach((s) => hit(s?.standTile, 'le socle de statue'));
+      } else if (m.type === 'runePuzzle') {
+        hit(m.displayTile, "l'affichage de l'énigme");
+        (m.pedestals ?? []).forEach((pd) => hit(pd?.tile, "le piédestal de l'énigme"));
+      } else if (m.type === 'hourglass') (m.levers ?? []).forEach((lt) => hit(lt, 'un levier du sablier'));
+    }
+    for (const sg of room.signs ?? []) {
+      if (isTile(sg.tile) && sg.tile[0] === npc.tile[0] && sg.tile[1] === npc.tile[1]) err(`${P} : ${L} recouvre le panneau "${sg.id}"`);
+    }
+    for (const c of room.healCrystals ?? []) {
+      if (isTile(c.tile) && c.tile[0] === npc.tile[0] && c.tile[1] === npc.tile[1]) err(`${P} : ${L} recouvre le cristal de soin "${c.id}"`);
+    }
+    if (room.exit?.rect && rectInBounds(room, room.exit.rect) && rectTiles(room.exit.rect).some((t) => t[0] === npc.tile[0] && t[1] === npc.tile[1])) {
+      err(`${P} : ${L} est dans le rectangle de sortie`);
+    }
+    (room.playerSpawns ?? []).forEach((sp, i) => {
+      if (isTile(sp) && sp[0] === npc.tile[0] && sp[1] === npc.tile[1]) err(`${P} : ${L} recouvre playerSpawns[${i}]`);
+    });
+    (room.enemies ?? []).forEach((e, i) => {
+      if (isTile(e.tile) && e.tile[0] === npc.tile[0] && e.tile[1] === npc.tile[1]) err(`${P} : ${L} recouvre l'apparition de l'ennemi[${i}] (${e.kind})`);
+    });
   }
 
   // décors

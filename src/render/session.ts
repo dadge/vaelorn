@@ -63,6 +63,12 @@ export interface GameSession {
    */
   tutorial?: { initialDevice?: DeviceKind; campaignPlayers?: number };
   /**
+   * Niveau BONUS (menu « Aventure bonus » ou `?bonus=1`) : `GameScene` joue `bonusLevel` (hors campagne, hors sauvegarde),
+   * avec les joueurs de la session (1-4). Les dialogues d'intro/outro jouent normalement ; la fin du niveau revient au menu.
+   * JSON pur.
+   */
+  bonus?: true;
+  /**
    * Mode DÉMO (« attract mode », src/attract/) : `GameScene` joue la partie toute seule (pilote automatique), sans sauvegarde, sans
    * pause, sans son, pendant `durationMs` ms de temps réel, puis revient au menu. `seed` = graine de la simulation (tirée par la
    * scène de menu avec `Math.random`, jamais par le coeur). JSON pur.

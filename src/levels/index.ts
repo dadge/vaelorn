@@ -12,6 +12,12 @@ import { level9 } from './level9';
 /** Niveaux du jeu, dans l'ordre de progression linéaire. Pour ajouter un niveau : créer levelN.ts et l'ajouter ici. */
 export const LEVELS: readonly LevelDef[] = [level1, level2, level3, level4, level5, level6, level7, level8, level9];
 
+/**
+ * Niveau BONUS « mini-Zelda » (quête en extérieur, PNJ, château) : HORS campagne — jamais dans `LEVELS`, ni sauvegardé.
+ * Lancé par le menu « Aventure bonus » / `?bonus=1` via `session.bonus` (voir `src/render/session.ts`).
+ */
+export { bonusLevel, BONUS_LEVEL_ID, BONUS_SEED } from './bonus';
+
 /** Retourne le niveau d'identifiant `id` (ex. 'level1'), ou undefined. */
 export function getLevel(id: string): LevelDef | undefined {
   return LEVELS.find((l) => l.id === id);

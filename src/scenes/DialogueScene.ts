@@ -313,6 +313,11 @@ export class DialogueScene extends Phaser.Scene {
         transitionTo(this, SCENE_KEYS.Result, data);
         break;
       }
+      case 'menu': {
+        // Niveau bonus terminé (hors campagne) : retour au menu principal.
+        transitionTo(this, SCENE_KEYS.Menu, { session: next.session });
+        break;
+      }
     }
   }
 

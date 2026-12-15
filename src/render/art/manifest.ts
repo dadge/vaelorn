@@ -92,6 +92,7 @@ export const SPRITE_MANIFEST: Record<string, SpriteManifestEntry> = {
   'decor_torch_*': e('Torche (2 frames de flamme)', [16, 16], 'Torche animée 16×16, 2 frames'),
   'decor_*': e('Décors : statue, bannière, caisse, ossements, plante, cristal', [16, 16], 'Décors 16×16 (un par type de DecorDef)'),
   'sign': e('Panneau de bois avec parchemin', [16, 16], 'Panneau 16×16'),
+  'npc_*': e('PNJ du niveau bonus : villageois (npc_villager), garde (npc_guard, lance), ancien (npc_elder, bâton et barbe)', [16, 16], 'Figurines PNJ 16×16, tuile solide avec dialogue contextuel'),
   'fx_slash_*': e('Arc d\'épée blanc-bleuté, 4 directions (teintable)', [24, 24], 'Animation d\'arc 24×24 (4 directions)'),
   'fx_arrow': e('Flèche (orientée vers la droite, le rendu pivote)', [8, 8], 'Projectile 8×8'),
   'fx_bolt': e('Trait magique cyan', [8, 8], 'Projectile 8×8'),
